@@ -1,5 +1,5 @@
 // Vérification de bout en bout de la version web (dist/), comme sur un téléphone lent :
-// iPhone Air émulé en appli plein écran (420 × 912 points, ×3), processeur ralenti ×4, en-têtes de sécurité réels (_headers), hors ligne, import piégé.
+// iPhone Air émulé en appli plein écran (420 × 912 points, ×3), processeur ralenti ×4, en-têtes de sécurité réels (_headers), hors ligne, import piégé, code d'accès.
 // Lancer : npm run build:web && node scripts/e2e.js [dossier-captures]   (nécessite Playwright)
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -140,6 +140,43 @@ const check = (name, ok, detail) => { results.checks[name] = ok ? 'ok' : `ÉCHEC
   await pg.goto(base);
   await pg.getByLabel('Nouvelle lettre').waitFor({ timeout: 20000 });
   check('hors ligne', (await pg.evaluate(() => document.body.innerText)).includes('Il pleuvait'));
+
+  // code d'accès : choisir, relancer (verrou), mauvais code, bon code, reverrou en quittant l'appli, retrait
+  const text = () => pg.evaluate(() => document.body.innerText);
+  const typeCode = async (c) => { for (const d of c) { await pg.getByLabel(`Chiffre ${d}`).click(); } await pg.waitForTimeout(700); };
+  await pg.getByLabel('Réglages').click();
+  await pg.getByLabel('Protéger Ruban par un code').click();
+  await typeCode('1234'); await typeCode('1234');
+  const activated = (await text()).includes('Code activé');
+  await pg.goto(base);
+  await pg.getByText('Ruban est verrouillé').waitFor({ timeout: 20000 });
+  const hidden = !(await text()).includes('Il pleuvait');
+  await pg.screenshot({ path: `${out}/5-verrou.png` });
+  await typeCode('0000');
+  const refused = (await text()).includes('pas le bon code');
+  await typeCode('1234');
+  await pg.getByLabel('Nouvelle lettre').waitFor({ timeout: 5000 });
+  await pg.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await pg.waitForTimeout(400);
+  const relocked = (await text()).includes('Ruban est verrouillé');
+  await pg.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await typeCode('1234');
+  await pg.getByLabel('Réglages').click();
+  await pg.getByLabel('Retirer le code').click();
+  await typeCode('1234');
+  const removed = (await text()).includes('Code retiré');
+  const storedCode = await pg.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('ruban');
+    r.onsuccess = () => { const q = r.result.transaction('settings').objectStore('settings').get('code'); q.onsuccess = () => res(q.result); };
+  }));
+  check('code d’accès', activated && hidden && refused && relocked && removed && storedCode === null,
+    JSON.stringify({ activated, hidden, refused, relocked, removed, storedCode }));
 
   check('aucune erreur ni violation de sécurité', results.errors.length === 0, results.errors.slice(0, 3).join(' || '));
   await browser.close();

@@ -1,3 +1,4 @@
+import type { CodeHash } from './code';
 import { FINISHES, FLOWERS, INKS, MACHINES, PAPERS, SCALES, type FinishId, type FlowerId, type InkId, type MachineId, type PaperId } from './theme';
 
 export type Letter = {
@@ -32,6 +33,8 @@ export type Settings = {
   /** fond sonore pendant l'écriture */
   ambiance: Ambiance;
   faceId: boolean;
+  /** Code d'accès de la version web (empreinte), ou null. */
+  code: CodeHash | null;
   /** Réglages appliqués aux nouvelles lettres. */
   defaults: LetterStyle;
 };
@@ -41,7 +44,7 @@ export const DEFAULT_STYLE: LetterStyle = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  sound: true, bell: true, haptics: true, mode: 'veilleuse', ambiance: 'aucune', faceId: false, defaults: DEFAULT_STYLE,
+  sound: true, bell: true, haptics: true, mode: 'veilleuse', ambiance: 'aucune', faceId: false, code: null, defaults: DEFAULT_STYLE,
 };
 
 /** Les lettres de la corbeille sont effacées après ce délai. */

@@ -1,7 +1,11 @@
 # Ruban — consignes pour Claude
 
 Ruban est un journal façon machine à écrire, original (rien ne doit être copié de l'appli vue en vidéo : ni nom, ni textes, ni images).
-Utilisateur : écrit en français ; PC Windows 4 Go de RAM, pas de Mac. Cible actuelle : la version web (PWA installée depuis Safari, déposée à la main sur Netlify pour l'instant ; il veut que les mises à jour se publient seules, via GitHub relié à Cloudflare Pages).
+Utilisateur : écrit en français ; PC Windows 4 Go de RAM, pas de Mac. Cible actuelle : la version web (PWA installée depuis Safari), servie par Netlify à l'adresse stellular-bunny-233cf2.netlify.app.
+
+## Publier
+
+Netlify publie le dépôt `MIMI7AI/stellular-bunny-233cf2`, qui ne contient que le site construit. Après les vérifications : `EXPO_OFFLINE=1 CI=1 npm run build:web`, remplacer tout le contenu de ce dépôt (sauf `.git`) par celui de `dist/`, valider avec le message « Version web depuis MIMI7AI/ruban@<commit> », pousser sur `main`. Netlify met le site en ligne tout seul. Ne jamais changer l'adresse : les lettres sont rangées dans Safari, liées à elle.
 Son téléphone : iPhone Air (iOS 26, Safari 26, écran ProMotion jusqu'à 120 Hz, 420 × 912 points, densité ×3). C'est l'appareil de référence des tests.
 L'appli native viendra plus tard, construite dans le cloud avec EAS, quand il aura un compte Apple Developer.
 Réponses : courtes, en français, texte simple sans gras ni listes, pas d'excuses ni de résumé ; ne demander que l'indispensable.

@@ -4,9 +4,11 @@ import { router } from 'expo-router';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { CodePad } from '../components/CodePad';
 import { ActionRow, Row, Section, Segmented, SwatchRow, ToggleRow } from '../components/ui';
 import { useState } from 'react';
 import { CAN_BACKUP, readBackup, saveBackup } from '../lib/backup';
+import { checkCode, hashCode, isCodeHash } from '../lib/code';
 import { exportAll, importAll } from '../lib/db';
 import { useSettings } from '../lib/settings';
 import { CAN_AMBIANCE } from '../lib/sound';
@@ -31,6 +33,30 @@ export default function Reglages() {
     await importAll(letters);
     setBackupMsg(`${letters.length} lettre(s) récupérée(s).`);
   };
+
+  // code d'accès (web) : choisir, confirmer, ou vérifier l'ancien avant de changer ou retirer
+  type Step = { kind: 'nouveau' } | { kind: 'confirmer'; first: string } | { kind: 'verifier'; then: 'changer' | 'retirer' };
+  const [step, setStep] = useState<Step | null>(null);
+  const [padMsg, setPadMsg] = useState<string>();
+  const [codeMsg, setCodeMsg] = useState('');
+  const hasCode = isCodeHash(settings.code);
+  const openStep = (s: Step | null, msg?: string) => { setStep(s); setPadMsg(msg); };
+  const onPad = async (c: string) => {
+    if (!step) return;
+    if (step.kind === 'nouveau') return openStep({ kind: 'confirmer', first: c }, 'Tape-le une seconde fois.');
+    if (step.kind === 'confirmer') {
+      if (c !== step.first) return openStep({ kind: 'nouveau' }, 'Les deux codes diffèrent. Recommence.');
+      set('code', await hashCode(c));
+      setCodeMsg('Code activé. Il sera demandé à chaque ouverture de Ruban.');
+      return openStep(null);
+    }
+    if (!isCodeHash(settings.code) || !(await checkCode(c, settings.code))) return setPadMsg('Ce n’est pas le bon code.');
+    if (step.then === 'changer') return openStep({ kind: 'nouveau' });
+    set('code', null);
+    setCodeMsg('Code retiré.');
+    openStep(null);
+  };
+  const padTitle = step?.kind === 'nouveau' ? 'Choisis un code à 4 chiffres' : step?.kind === 'confirmer' ? 'Confirme le code' : 'Code actuel';
 
   const toggleFaceId = async (on: boolean) => {
     if (!on) { set('faceId', false); return; }
@@ -97,6 +123,21 @@ export default function Reglages() {
           )}
         </Section>
 
+        {Platform.OS === 'web' && (
+          <Section title="Confidentialité" note={codeMsg || (hasCode
+            ? 'Ruban demande le code à chaque ouverture et dès que tu reviens dans l’appli. Un code oublié ne se récupère pas : garde une copie de secours.'
+            : 'Un code à 4 chiffres protège tes lettres si quelqu’un prend ton iPhone.')}>
+            {hasCode ? (
+              <>
+                <ActionRow label="Changer le code" onPress={() => openStep({ kind: 'verifier', then: 'changer' })} />
+                <ActionRow label="Retirer le code" onPress={() => openStep({ kind: 'verifier', then: 'retirer' })} danger last />
+              </>
+            ) : (
+              <ActionRow label="Protéger Ruban par un code" onPress={() => openStep({ kind: 'nouveau' })} last />
+            )}
+          </Section>
+        )}
+
         {Platform.OS !== 'web' && (
           <Section title="Confidentialité" note="Ruban se verrouille dès qu’il passe en arrière-plan.">
             <ToggleRow label="Verrouiller avec Face ID" value={settings.faceId} onChange={toggleFaceId} last />
@@ -118,6 +159,12 @@ export default function Reglages() {
           </Section>
         )}
       </ScrollView>
+
+      {step && (
+        <View style={[styles.pad, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <CodePad title={padTitle} message={padMsg} onDone={onPad} onCancel={() => openStep(null)} />
+        </View>
+      )}
     </View>
   );
 }
@@ -127,5 +174,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 14 },
   title: { fontFamily: FONT_BOLD, fontSize: 20, color: NIGHT.text, letterSpacing: 1 },
   content: { paddingHorizontal: 16 },
+  pad: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: NIGHT.bg, alignItems: 'center', justifyContent: 'center' },
   value: { fontFamily: FONT, fontSize: 14, color: NIGHT.muted },
 });
